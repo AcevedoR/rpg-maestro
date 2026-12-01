@@ -18,8 +18,20 @@ export function checkValidConfig() {
     ...invalidConfErrors,
     ...checkSecret('process.env.AUDIO_FILE_UPLOADER_SERVICE_TOKEN', process.env.AUDIO_FILE_UPLOADER_SERVICE_TOKEN),
   ];
+  logUserEventsConfig();
   if (invalidConfErrors.length > 0) {
     throw Error('Invalid configuration: ' + invalidConfErrors);
+  }
+}
+
+// optional feature: logged, never blocks startup. The URL is masked since webhook URLs often embed a secret.
+function logUserEventsConfig(): void {
+  const enabled = (process.env.FEATURE_USER_EVENTS_ENABLED ?? '').trim().toLowerCase() === 'true';
+  const url = (process.env.NOTIFY_ADMIN_WEBHOOK_URL ?? '').trim();
+  Logger.log(`\tprocess.env.FEATURE_USER_EVENTS_ENABLED: ${enabled}`);
+  Logger.log(`\tprocess.env.NOTIFY_ADMIN_WEBHOOK_URL: ${url ? '<set>' : '<empty>'}`);
+  if (enabled && !url) {
+    Logger.warn('user events are enabled but NOTIFY_ADMIN_WEBHOOK_URL is empty: NotifyAdmin will send nothing');
   }
 }
 

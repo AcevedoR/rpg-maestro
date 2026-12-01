@@ -72,6 +72,13 @@ behind `POST /maestro/voice/interpret-tags`; `TYPESAFE_DEFAULT_MODEL` overrides 
 `TYPESAFE_TAG_CONFIDENCE_THRESHOLD` (0–1, default `0.6`) sets how sure the model must be before a tag
 is played. Without a key the endpoint answers 503 and the UI falls back to its local keyword matcher.
 
+**New-user events** (backend, optional, off by default): `FEATURE_USER_EVENTS_ENABLED=true` pushes a
+`user.created` event when a user onboards (`POST /maestro/onboard`). Its only consumer, NotifyAdmin, POSTs
+`{ event, country, userAgent }` to `NOTIFY_ADMIN_WEBHOOK_URL` (no default: empty means nothing is sent).
+No name and no user id are sent, since the internal user id is the user's email; `country` comes from
+Cloudflare's `cf-ipcountry` header. The push is fire-and-forget and a
+failing webhook is only logged, so onboarding never waits on it. Code: `apps/rpg-maestro/src/app/user-events/`.
+
 The same Redis (primary if set, else the fallback) is also the playback time reference and the pub/sub
 fanout for the SSE push channel. With neither set, the local clock is the time authority and session
 events stay in-process — correct for a single instance, and only for a single instance.
