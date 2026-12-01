@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { TrackService } from './maestro-api/TrackService';
 import { OnboardingService } from './maestro-api/onboarding.service';
+import { requestOriginFromHeaders } from './user-events/user-events';
 import { ManageCurrentlyPlayingTracks } from './maestro-api/ManageCurrentlyPlayingTracks';
 import {
   ChangeSessionPlayingTracksRequest,
@@ -190,8 +191,14 @@ export class AuthenticatedMaestroController {
   }
 
   @Post('/maestro/onboard')
-  async createSession(@Request() req: { user: AuthenticatedUser }): Promise<SessionPlayingTracks> {
-    return await this.onboardingService.createNewUserWithSession(req.user.id);
+  async createSession(
+    @Request() req: { user: AuthenticatedUser; headers: Record<string, string | string[] | undefined> }
+  ): Promise<SessionPlayingTracks> {
+    return await this.onboardingService.createNewUserWithSession(
+      req.user.id,
+      undefined,
+      requestOriginFromHeaders(req.headers)
+    );
   }
 
   /**

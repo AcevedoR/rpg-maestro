@@ -13,9 +13,12 @@ import { SessionsService } from '../sessions/sessions.service';
 import { SessionEventsService } from '../sessions/session-events.service';
 import { InProcessSessionEventsBroker } from '../sessions/session-events.broker';
 import { ServerClock } from '../infrastructure/clock/server-clock';
+import { UserEventsPublisher } from '../user-events/user-events.publisher';
+import { RequestOrigin, UserCreatedEvent, UserEventsConsumer } from '../user-events/user-events';
 
 let onboardingService: OnboardingService;
 let databases: DatabaseWrapperConfiguration;
+let receivedEvents: UserCreatedEvent[];
 
 let server: http.Server;
 const app: Express = express();
@@ -28,6 +31,13 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => {
+  receivedEvents = [];
+  const recordingConsumer: UserEventsConsumer = {
+    name: 'recording',
+    onUserCreated: async (event: UserCreatedEvent): Promise<void> => {
+      receivedEvents.push(event);
+    },
+  };
   databases = new DatabaseWrapperConfiguration('in-memory');
   const sessionsService = new SessionsService(databases, new SessionEventsService(new InProcessSessionEventsBroker()));
   onboardingService = new OnboardingService(
@@ -41,7 +51,8 @@ beforeEach(() => {
     ),
     new TrackCollectionService(databases, sessionsService),
     new UsersService(databases),
-    new ServerClock(null)
+    new ServerClock(null),
+    new UserEventsPublisher({ enabled: true, notifyAdminUrl: '' }, [recordingConsumer])
   );
 });
 
@@ -67,6 +78,18 @@ describe('Onboarding', () => {
     await onboardingService.createNewUserWithSession(userId, {noCollections: true});
 
     await expect(onboardingService.createNewUserWithSession(userId, {noCollections: true})).rejects.toThrow('You already have one session');
+  });
+  it('publishes a user.created event with the request origin when a new user onboards', async () => {
+    const origin: RequestOrigin = { country: 'FR', userAgent: 'Mozilla/5.0 test' };
+    await onboardingService.createNewUserWithSession('new-maestro-1', { noCollections: true }, origin);
+
+    expect(receivedEvents).toEqual([{ type: 'user.created', userId: 'new-maestro-1', origin }]);
+  });
+  it('does not publish user.created again for an already existing user', async () => {
+    await onboardingService.createNewUserWithSession('new-maestro-1', { noCollections: true });
+    await expect(onboardingService.createNewUserWithSession('new-maestro-1', { noCollections: true })).rejects.toThrow();
+
+    expect(receivedEvents).toHaveLength(1);
   });
   it('can onboard different users', async () => {
     await onboardingService.createNewUserWithSession('new-maestro-1', {noCollections: true});

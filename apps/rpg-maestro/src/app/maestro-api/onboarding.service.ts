@@ -16,6 +16,8 @@ import { ManageCurrentlyPlayingTracks } from './ManageCurrentlyPlayingTracks';
 import { UsersService } from '../users-management/users.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ServerClock } from '../infrastructure/clock/server-clock';
+import { UserEventsPublisher } from '../user-events/user-events.publisher';
+import { RequestOrigin } from '../user-events/user-events';
 
 @Injectable()
 export class OnboardingService {
@@ -27,7 +29,8 @@ export class OnboardingService {
     @Inject(TrackService) private trackService: TrackService,
     @Inject(TrackCollectionService) private trackCollectionService: TrackCollectionService,
     @Inject(UsersService) private usersService: UsersService,
-    @Inject(ServerClock) serverClock: ServerClock
+    @Inject(ServerClock) serverClock: ServerClock,
+    @Inject(UserEventsPublisher) private userEventsPublisher: UserEventsPublisher
   ) {
     this.manageCurrentlyPlayingTracks = new ManageCurrentlyPlayingTracks(
       databaseWrapper.getTracksDB(),
@@ -36,7 +39,11 @@ export class OnboardingService {
     );
   }
 
-  async createNewUserWithSession(userId: UserID, options?: { noCollections: boolean }): Promise<SessionPlayingTracks> {
+  async createNewUserWithSession(
+    userId: UserID,
+    options?: { noCollections: boolean },
+    origin: RequestOrigin = { country: null, userAgent: null }
+  ): Promise<SessionPlayingTracks> {
     let user: User = await this.usersService.get(userId);
     if (!user) {
       const now = Date.now();
@@ -47,6 +54,8 @@ export class OnboardingService {
         role: 'MINSTREL',
       };
       await this.usersService.save(user);
+      // not awaited: the push must never delay or fail the onboarding request
+      void this.userEventsPublisher.publishUserCreated(userId, origin);
     }
 
     if (user.sessions && Object.keys(user.sessions).length > 0) {

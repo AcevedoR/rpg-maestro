@@ -6,6 +6,7 @@ import { OnboardingService } from './onboarding.service';
 import { UsersService } from '../users-management/users.service';
 import { TrackCollectionModule } from '../track-collection/track-collection.module';
 import { SessionModule } from '../sessions/sessions.module';
+import { UserEventsModule } from '../user-events/user-events.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { SessionModule } from '../sessions/sessions.module';
     DatabaseModule,
     forwardRef(() => TrackCollectionModule),
     forwardRef(() => SessionModule),
+    UserEventsModule,
   ],
   providers: [TrackService, OnboardingService, UsersService],
   exports: [TrackService, OnboardingService, UsersService],
